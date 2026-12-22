@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REVA CSIT library</title>
+<style>
+:root{color-scheme:light;--wall:#e9e4d8;--ink:#2a1c12;--wood:#7a4a28;--dark:#4d2c16;--back:#c9a57c;--paper:#fffaf0;--link:#7a2e12}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--wall:#171310;--ink:#f1e7d6;--wood:#6b4023;--dark:#35200f;--back:#2c2018;--paper:#241c16;--link:#f0b27a}}
+body{margin:0 auto;max-width:60rem;padding:1.5rem 1rem;background:var(--wall);color:var(--ink);font:16px/1.5 Georgia,serif}
+h1{margin:0 auto 1rem;max-width:34rem;text-align:center;background:#1f4a38;color:#f6f1de;border:8px solid var(--wood);border-radius:6px;padding:1rem;font-size:clamp(1.2rem,4vw,1.9rem)}
+input{box-sizing:border-box;width:100%;padding:.8rem 1.2rem;font:inherit;background:var(--paper);color:var(--ink);border:2px solid var(--wood);border-radius:2rem}
+a{color:var(--link);text-decoration:none;overflow-wrap:anywhere}
+a:focus-visible{outline:3px solid #e09b2d;outline-offset:2px}
+#list{list-style:none;padding:0;margin:0}
+.case{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:14px;background:var(--dark);border:12px solid var(--wood);border-radius:6px;padding:14px}
+.shelf{background:var(--back);border-bottom:14px solid var(--wood);padding:.6rem .8rem 0}
+.shelf h2{margin:0;font-size:1.1rem}
+.books{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;min-height:13rem;padding-top:.5rem;row-gap:14px}
+.book{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;box-sizing:border-box;width:3.6rem;height:12rem;padding:.6rem .3rem;color:#fff8e8;background:#8c2f25;border-radius:4px 4px 0 0;border-block:0;box-shadow:inset 5px 0 #0004,inset -2px 0 #fff3;font-size:.9rem;line-height:1.2;overflow:hidden;text-align:center}
+.book:nth-child(5n+2){background:#1f4e6b;height:11rem}.book:nth-child(5n+3){background:#2f5d3a;height:12.6rem}
+.book:nth-child(5n+4){background:#5a3470;height:11.4rem}.book:nth-child(5n){background:#8a5a10}
+a.book:hover{transform:translateY(-8px)}
+.sem{width:6rem;font-size:1.2rem}
+.files{background:var(--paper);border:2px solid var(--wood);border-radius:6px;padding:0 1rem}
+.files li{display:flex;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid #8885}
+small{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){a.book:hover{transform:none}}
+</style></head><body>
+<h1>REVA CSIT: all semester subjects</h1>
+<input id="q" type="search" placeholder="Search all files" aria-label="Search all files">
+<p id="path"></p><div id="list">Opening the library…</div>
+<script>
+let files=[];
+const $=id=>document.getElementById(id);
+function el(tag,text,href){const e=document.createElement(tag);e.textContent=text;if(href)e.href=href;return e}
+const size=b=>b>1e6?(b/1e6).toFixed(1)+' MB':Math.ceil(b/1e3)+' KB';
+const nice=n=>n.replace(/[,!]?\s*radhe\s+radhe\s*!?/i,'').trim()||n;
+const semOf=n=>{const m=n.match(/(\d)\s*(st|nd|rd|th)?[\s_-]*sem/i);return m?+m[1]:0};
+const hash=p=>'#'+encodeURIComponent(p);
+function book(label,path,cls){const a=el('a',label,hash(path));a.className='book '+(cls||'');a.title=label;return a}
+function shelf(title,books){const s=el('section','');s.className='shelf';const d=el('div','');d.className='books';
+  if(books.length)d.append(...books);else d.append(el('p','No books here yet.'));s.append(el('h2',title),d);return s}
+function rows(items){const u=el('ul','');u.className='files';u.style.listStyle='none';
+  for(const [label,f] of items){const li=el('li','');li.append(el('a',label,f.u),el('small',size(f.s)));u.append(li)}return u}
+function show(){
+  let dir='';try{dir=decodeURIComponent(location.hash.slice(1))}catch(e){}
+  const q=$('q').value.trim().toLowerCase(),out=$('list'),path=$('path');
+  out.textContent='';path.textContent='';
+  if(q){const hit=files.filter(f=>f.p.toLowerCase().includes(q));
+    out.append(el('p',hit.length?hit.length+' found':'No files found. Try another word.'));
+    if(hit.length)out.append(rows(hit.map(f=>[f.p.split('/').map(nice).join(' / '),f])));return}
+  const folders=new Set(),here=[];
+  for(const f of files){if(!f.p.startsWith(dir))continue;const r=f.p.slice(dir.length),i=r.indexOf('/');
+    if(i<0)here.push([r,f]);else folders.add(r.slice(0,i))}
+  const names=[...folders].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  if(!dir){const c=el('div','');c.className='case';
+    for(let n=1;n<=7;n++)c.append(shelf('Sem '+n,names.filter(x=>semOf(x)===n).map(x=>book('Sem '+n,x+'/','sem'))));
+    c.append(shelf('More',names.filter(x=>semOf(x)<1||semOf(x)>7).map(x=>book(nice(x),x+'/'))));
+    out.append(c)}
+  else{path.append(el('a','Back to the library','#'));let acc='';
+    for(const p of dir.split('/').filter(Boolean)){acc+=p+'/';path.append(' / ',el('a',nice(p),hash(acc)))}
+    if(names.length){const c=el('div','');c.className='case';c.append(shelf('Subjects and folders',names.map(x=>book(nice(x),dir+x+'/'))));out.append(c)}}
+  if(here.length)out.append(rows(here));
+}
+fetch('files.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{files=d;show();
+  $('q').oninput=show;onhashchange=()=>{$('q').value='';show()}})
+  .catch(()=>{$('list').textContent='Could not load the file list. Refresh in a minute.'});
+</script></body></html>
